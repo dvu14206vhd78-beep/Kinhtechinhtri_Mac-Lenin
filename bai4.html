@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kinh tế chính trị - Bài 4</title>
+    <style>
+      :root {
+        --bg1: #89f7fe;
+        --bg2: #66a6ff;
+        --card: #ffffff;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --good: #16a34a;
+        --bad: #dc2626;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 16px 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 3vw, 30px);
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        border: none;
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      button.ghost {
+        background: #fff;
+        color: #111827;
+        border: 1px solid #ddd;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 18px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      }
+      .qhead {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .qidx {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: #111827;
+      }
+      .qtitle {
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .answers {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .answers label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .answers input {
+        width: 18px;
+        height: 18px;
+      }
+      .tf-item {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .tf-row {
+        margin-top: 6px;
+        display: flex;
+        gap: 16px;
+      }
+      .dragwrap {
+        display: grid;
+        gap: 12px;
+      }
+      .dragzone {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .zone {
+        min-height: 64px;
+        border: 2px dashed #aaa;
+        border-radius: 14px;
+        padding: 10px;
+        background: #fafafa;
+      }
+      .pill {
+        background: #eef2ff;
+        border: 1px solid #99c;
+        border-radius: 999px;
+        padding: 8px 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+        cursor: grab;
+        margin: 4px;
+      }
+      .pool,
+      .droparea {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 40px;
+      }
+      .result {
+        margin-top: 12px;
+        font-weight: 700;
+      }
+      .r-good {
+        color: var(--good);
+      }
+      .r-bad {
+        color: var(--bad);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>Bài 4</h1>
+        <div class="toolbar">
+          <button id="btnCheck">Xem kết quả</button>
+          <button class="secondary" id="btnReset">Làm lại & đảo câu</button>
+          <button class="ghost" id="btnToggleKey">Hiện/ẩn đáp án đúng</button>
+          <div class="meta" id="meta">0/0 câu</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap"><div id="list" class="cards"></div></main>
+    <script>
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const shuffle = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const el = (tag, attrs = {}, html = "") => {
+        const e = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => {
+          if (k === "class") e.className = v;
+          else if (k === "dataset") Object.assign(e.dataset, v);
+          else e.setAttribute(k, v);
+        });
+        if (html) e.innerHTML = html;
+        return e;
+      };
+      const safeId = (str) =>
+        "id_" +
+        str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]/g, "_");
+
+      const BANK = [
+        // ===== SINGLE =====
+        {
+          id: 1,
+          type: "single",
+          title: "Nguyên nhân chính dẫn đến sự hình thành độc quyền là?",
+          options: [
+            "Sự phát triển của các doanh nghiệp nhỏ",
+            "Sự suy thoái của hệ thống ngân hàng",
+            "Tích tụ và tập trung sản xuất do cạnh tranh và khoa học kỹ thuật",
+            "Giảm năng suất lao động xã hội",
+          ],
+          answer: [
+            "Tích tụ và tập trung sản xuất do cạnh tranh và khoa học kỹ thuật",
+          ],
+        },
+        {
+          id: 2,
+          type: "single",
+          title: "Cạnh tranh trong độc quyền khác cạnh tranh tự do ở điểm nào?",
+          options: [
+            "Cạnh tranh trong độc quyền trở nên gay gắt hơn",
+            "Cạnh tranh trong độc quyền chỉ xảy ra trong nội bộ",
+            "Cạnh tranh trong độc quyền làm giảm lợi nhuận",
+            "Cạnh tranh trong độc quyền không tồn tại",
+          ],
+          answer: ["Cạnh tranh trong độc quyền trở nên gay gắt hơn"],
+        },
+        {
+          id: 3,
+          type: "single",
+          title: "Động lực chính của cạnh tranh trong độc quyền là gì?",
+          options: [
+            "Tăng chi phí tiêu dùng cá nhân",
+            "Giảm giá trị thặng dư",
+            "Tăng giá trị thặng dư và lợi nhuận",
+            "Giảm quy mô sản xuất",
+          ],
+          answer: ["Tăng giá trị thặng dư và lợi nhuận"],
+        },
+        {
+          id: 5,
+          type: "single",
+          title: "Tư bản tài chính được hình thành như thế nào?",
+          options: [
+            "Từ sự tách biệt giữa công nghiệp và ngân hàng",
+            "Từ việc xuất khẩu hàng hóa ra nước ngoài",
+            "Từ sự giảm quy mô tích lũy tư bản",
+            "Từ sự dung hợp giữa độc quyền công nghiệp và ngân hàng",
+          ],
+          answer: ["Từ sự dung hợp giữa độc quyền công nghiệp và ngân hàng"],
+        },
+        {
+          id: 6,
+          type: "single",
+          title: "Xuất khẩu tư bản nhằm mục đích gì?",
+          options: [
+            "Tăng năng suất lao động trong nước",
+            "Chiếm đoạt giá trị thặng dư ở nước ngoài",
+            "Giảm sự phụ thuộc vào thị trường quốc tế",
+            "Giảm chi phí sản xuất trong nước",
+          ],
+          answer: ["Chiếm đoạt giá trị thặng dư ở nước ngoài"],
+        },
+        {
+          id: 7,
+          type: "single",
+          title: "Hình thức độc quyền thấp nhất là gì?",
+          options: ["Consortium", "Syndicate", "Cartel", "Trust"],
+          answer: ["Cartel"],
+        },
+        {
+          id: 8,
+          type: "single",
+          title: "Đặc điểm cốt lõi của độc quyền là gì?",
+          options: [
+            "Tăng cạnh tranh tự do",
+            "Giảm xuất khẩu tư bản",
+            "Giảm tích tụ và tập trung tư bản",
+            "Quy mô tích tụ và tập trung tư bản lớn",
+          ],
+          answer: ["Quy mô tích tụ và tập trung tư bản lớn"],
+        },
+        {
+          id: 10,
+          type: "single",
+          title: "Vai trò tích cực của chủ nghĩa tư bản là gì?",
+          options: [
+            "Tăng năng suất lao động và sản xuất lớn",
+            "Kìm hãm tiến bộ khoa học kỹ thuật",
+            "Gây ra chiến tranh và xung đột",
+            "Làm sâu sắc phân hóa giàu nghèo",
+          ],
+          answer: ["Tăng năng suất lao động và sản xuất lớn"],
+        },
+        {
+          id: 11,
+          type: "single",
+          title:
+            "Kinh tế tri thức là thành tựu của chủ nghĩa tư bản ở khía cạnh nào?",
+          options: [
+            "Gây ra khủng hoảng kinh tế",
+            "Giảm sự phụ thuộc vào khoa học kỹ thuật",
+            "Phát triển dựa trên khoa học và công nghệ",
+            "Tăng phân hóa giàu nghèo",
+          ],
+          answer: ["Phát triển dựa trên khoa học và công nghệ"],
+        },
+        {
+          id: 12,
+          type: "single",
+          title: "Xu hướng phát triển của chủ nghĩa tư bản dẫn đến đâu?",
+          options: [
+            "Duy trì mãi quan hệ sản xuất tư bản",
+            "Tăng cạnh tranh tự do",
+            "Giảm xã hội hóa sản xuất",
+            "Chuyển hóa sang hình thái kinh tế - xã hội cao hơn",
+          ],
+          answer: ["Chuyển hóa sang hình thái kinh tế - xã hội cao hơn"],
+        },
+        {
+          id: 14,
+          type: "single",
+          title: "Cạnh tranh nội bộ trong độc quyền xảy ra giữa những ai?",
+          options: [
+            "Giữa các ngành công nghiệp khác nhau",
+            "Giữa độc quyền và doanh nghiệp nhỏ",
+            "Giữa các tổ chức độc quyền",
+            "Giữa các thành viên trong một tổ chức độc quyền",
+          ],
+          answer: ["Giữa các thành viên trong một tổ chức độc quyền"],
+        },
+        {
+          id: 15,
+          type: "single",
+          title: "Độc quyền có khả năng gì?",
+          options: [
+            "Thu lợi nhuận độc quyền cao",
+            "Cung cấp hàng hoá cho một khách hàng duy nhất",
+            "Giảm năng suất lao động",
+            "Sản xuất nhiều loại sản phẩm",
+          ],
+          answer: ["Thu lợi nhuận độc quyền cao"],
+        },
+        {
+          id: 16,
+          type: "single",
+          title: "Tư bản tài phiệt có vai trò gì?",
+          options: [
+            "Giảm sự tập trung tư bản",
+            "Chi phối kinh tế và chính trị",
+            "Giảm xuất khẩu tư bản",
+            "Tăng cạnh tranh tự do",
+          ],
+          answer: ["Chi phối kinh tế và chính trị"],
+        },
+        {
+          id: 19,
+          type: "single",
+          title: "Chiến tranh trong chủ nghĩa tư bản xuất phát từ đâu?",
+          options: [
+            "Cạnh tranh phân chia thị trường và tài nguyên",
+            "Phát triển kinh tế tri thức",
+            "Tăng năng suất lao động",
+            "Giảm tích lũy tư bản",
+          ],
+          answer: ["Cạnh tranh phân chia thị trường và tài nguyên"],
+        },
+
+        // ===== MULTI =====
+        {
+          id: 4,
+          type: "multi",
+          title: "Nguyên nhân hình thành độc quyền (Chọn 3)",
+          options: [
+            "Sự suy thoái kinh tế toàn cầu",
+            "Tiến bộ khoa học kỹ thuật",
+            "Tích tụ và tập trung sản xuất",
+            "Phát triển hệ thống tín dụng tư bản",
+          ],
+          answer: [
+            "Tiến bộ khoa học kỹ thuật",
+            "Tích tụ và tập trung sản xuất",
+            "Phát triển hệ thống tín dụng tư bản",
+          ],
+        },
+        {
+          id: 9,
+          type: "multi",
+          title: "Đặc điểm của kinh tế độc quyền (Chọn 3)",
+          options: [
+            "Quy mô tích tụ và tập trung tư bản lớn",
+            "Xuất khẩu tư bản trở thành phổ biến",
+            "Chi phối bởi tư bản tài chính",
+            "Tăng cường cạnh tranh tự do",
+          ],
+          answer: [
+            "Quy mô tích tụ và tập trung tư bản lớn",
+            "Xuất khẩu tư bản trở thành phổ biến",
+            "Chi phối bởi tư bản tài chính",
+          ],
+        },
+        {
+          id: 13,
+          type: "multi",
+          title: "Hạn chế của chủ nghĩa tư bản (Chọn 3)",
+          options: [
+            "Phân hóa giàu nghèo",
+            "Tăng năng suất lao động",
+            "Gây chiến tranh và xung đột",
+            "Lợi ích thuộc về thiểu số tư sản",
+          ],
+          answer: [
+            "Phân hóa giàu nghèo",
+            "Gây chiến tranh và xung đột",
+            "Lợi ích thuộc về thiểu số tư sản",
+          ],
+        },
+        {
+          id: 17,
+          type: "multi",
+          title: "Vai trò tích cực của chủ nghĩa tư bản (Chọn 3)",
+          options: [
+            "Gây chiến tranh và xung đột",
+            "Giải phóng loài người khỏi 'đêm trường trung cổ' của xã hội phong kiến",
+            "Xã hội hóa sản xuất",
+            "Tăng năng suất lao động",
+          ],
+          answer: [
+            "Giải phóng khỏi phong kiến",
+            "Xã hội hóa sản xuất",
+            "Tăng năng suất lao động",
+          ],
+        },
+        {
+          id: 18,
+          type: "multi",
+          title: "Các hình thức cạnh tranh trong độc quyền (Chọn 3)",
+          options: [
+            "Cạnh tranh tự do không bị chi phối",
+            "Cạnh tranh nội bộ trong độc quyền",
+            "Cạnh tranh giữa các tổ chức độc quyền",
+            "Cạnh tranh giữa độc quyền và không độc quyền",
+          ],
+          answer: [
+            "Cạnh tranh nội bộ trong độc quyền",
+            "Cạnh tranh giữa các tổ chức độc quyền",
+            "Cạnh tranh giữa độc quyền và không độc quyền",
+          ],
+        },
+        {
+          id: 20,
+          type: "multi",
+          title: "Xu hướng quốc tế hóa (Chọn 2)",
+          options: [
+            "Thu hẹp quy mô sản xuất để tránh cạnh tranh thị trường toàn cầu",
+            "Ngừng đầu tư vào các nước chậm phát triển vì lợi nhuận thấp",
+            "Hình thành các công ty xuyên quốc gia và liên minh kinh tế khu vực",
+            "Xuất khẩu tư bản ngày càng tăng về quy mô và đa dạng về hình thức",
+          ],
+          answer: [
+            "Hình thành các công ty xuyên quốc gia và liên minh kinh tế khu vực",
+            "Xuất khẩu tư bản ngày càng tăng về quy mô và đa dạng về hình thức",
+          ],
+        },
+
+        // ===== TRUE FALSE =====
+        {
+          id: 21,
+          type: "tfset",
+          title: "Đúng/Sai",
+          statements: [
+            {
+              text: "Tư bản tài phiệt không chi phối chính trị",
+              answer: false,
+            },
+            { text: "Cartel là hình thức độc quyền cao nhất", answer: false },
+            {
+              text: "Tư bản tài chính hình thành từ dung hợp công nghiệp và ngân hàng",
+              answer: true,
+            },
+            {
+              text: "Xuất khẩu tư bản nhằm chiếm đoạt giá trị thặng dư",
+              answer: true,
+            },
+          ],
+        },
+        {
+          id: 22,
+          type: "tfset",
+          title: "Đúng/Sai",
+          statements: [
+            {
+              text: "Xã hội hóa lao động làm giảm hợp tác sản xuất",
+              answer: false,
+            },
+            {
+              text: "Chiến tranh không liên quan đến cạnh tranh thị trường",
+              answer: false,
+            },
+            {
+              text: "Kinh tế tri thức là thành tựu của chủ nghĩa tư bản",
+              answer: true,
+            },
+            {
+              text: "Chủ nghĩa tư bản gây bần cùng hóa người lao động",
+              answer: true,
+            },
+          ],
+        },
+        {
+          id: 23,
+          type: "tfset",
+          title: "Đúng/Sai",
+          statements: [
+            {
+              text: "Xã hội hóa sản xuất là kết quả tư bản chủ nghĩa",
+              answer: true,
+            },
+            {
+              text: "Chủ nghĩa tư bản tăng năng suất lao động qua khoa học kĩ thuật",
+              answer: true,
+            },
+            {
+              text: "Phân hóa giàu nghèo là vai trò tích cực của tư bản",
+              answer: false,
+            },
+            {
+              text: "Khủng hoảng không phải hạn chế của tư bản",
+              answer: false,
+            },
+          ],
+        },
+        {
+          id: 24,
+          type: "tfset",
+          title: "Đúng/Sai",
+          statements: [
+            {
+              text: "Tích tụ tư bản làm giảm quy mô tư bản cá biệt",
+              answer: false,
+            },
+            {
+              text: "Cạnh tranh nội bộ không tồn tại trong độc quyền",
+              answer: false,
+            },
+            { text: "Độc quyền sinh từ cạnh tranh tự do", answer: true },
+            {
+              text: "Khoa học kỹ thuật thúc đẩy tập trung tư bản",
+              answer: true,
+            },
+          ],
+        },
+
+        // ===== DRAG =====
+        {
+          id: 25,
+          type: "drag_groups",
+          title: "Ghép khái niệm",
+          groups: {
+            "Phân chia thị trường thế giới giữa các độc quyền": [
+              "Độc quyền quốc tế",
+            ],
+            "Độc quyền thống nhất đầu đầu mối mua bán": ["Syndicate"],
+            "Tăng quy mô tư bản dẫn đến độc quyền": ["Tập trung tư bản"],
+            "Liên kết dọc cao nhất": ["Consortium"],
+          },
+          items: [
+            "Syndicate",
+            "Độc quyền quốc tế",
+            "Tập trung tư bản",
+            "Consortium",
+          ],
+        },
+        {
+          id: 26,
+          type: "drag_groups",
+          title: "Ghép khái niệm",
+          groups: {
+            "Thúc đẩy thúc đẩy sản xuất tư bản": ["Khoa học kỹ thuật"],
+            "Kết quả của hợp tác lao động quy mô lớn": ["Xã hội hóa sản xuất"],
+            "Mâu thuẫn giai cấp": ["Phân hóa giàu nghèo"],
+            "Hiệu quả sản xuất": ["Năng suất lao động"],
+          },
+          items: [
+            "Khoa học kỹ thuật",
+            "Xã hội hóa sản xuất",
+            "Phân hóa giàu nghèo",
+            "Năng suất lao động",
+          ],
+        },
+        {
+          id: 27,
+          type: "drag_groups",
+          title: "Phân loại",
+          groups: {
+            "Về mặt lịch sử, các hình thức tổ chức độc quyền cơ bản bao gồm các hình thức nào?":
+              ["Syndicate", "Consortium", "Cartel"],
+            "Xuất khẩu tư bản bao gồm những hình thức nào?": [
+              "Đầu tư trực tiếp",
+              "Mua cổ phiếu hoặc trái phiếu",
+              "Cho vay quốc tế",
+            ],
+          },
+          items: [
+            "Syndicate",
+            "Consortium",
+            "Cartel",
+            "Đầu tư trực tiếp",
+            "Mua cổ phiếu hoặc trái phiếu",
+            "Cho vay quốc tế",
+          ],
+        },
+      ];
+
+      let WORK = [];
+      function reset(shuffleAll = true) {
+        WORK = clone(BANK);
+        if (shuffleAll) WORK = shuffle(WORK);
+        WORK.forEach((q) => {
+          if (q.options) q.options = shuffle(q.options);
+          if (q.type === "drag_pairs") {
+            const entries = Object.entries(q.pairs);
+            q.__left = shuffle(entries.map(([k]) => k));
+            q.__right = shuffle(entries.map(([_, v]) => v));
+            q.__extras = q.extras ? shuffle(q.extras) : [];
+          }
+          if (q.type === "drag_groups") {
+            q.__items = shuffle(q.items);
+            q.__groupNames = Object.keys(q.groups);
+          }
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function render() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        document.getElementById("meta").textContent = `${WORK.length} câu`;
+        WORK.forEach((q, qi) => {
+          const card = el("div", { class: "card", id: `q_${qi}` });
+          const head = el("div", { class: "qhead" });
+          head.append(el("div", { class: "qidx" }, String(qi + 1)));
+          const title = el("div", { class: "qtitle" }, q.title);
+          if (q.type === "multi")
+            title.append(el("div", { class: "hint" }, "(Chọn nhiều)"));
+          if (q.type === "tfset")
+            title.append(el("div", { class: "hint" }, "(Đúng / Sai)"));
+          if (q.type.includes("drag"))
+            title.append(el("div", { class: "hint" }, "(Kéo thả)"));
+          head.append(title);
+          card.append(head);
+          const body = el("div", { class: "answers" });
+
+          if (q.type === "single" || q.type === "multi") {
+            q.options.forEach((opt) => {
+              const id = `q${qi}_${safeId(opt)}`;
+              const lab = el("label");
+              const ipt = el("input", {
+                type: q.type === "single" ? "radio" : "checkbox",
+                name: `q${qi}`,
+                value: opt,
+                id,
+              });
+              lab.append(ipt, el("span", {}, opt));
+              body.append(lab);
+            });
+          }
+          if (q.type === "tfset") {
+            q.statements.forEach((st, si) => {
+              const row = el("div", { class: "tf-item" });
+              row.append(el("div", {}, st.text));
+              const ch = el("div", { class: "tf-row" });
+              ["Đúng", "Sai"].forEach((v) => {
+                const lab = el("label");
+                const ipt = el("input", {
+                  type: "radio",
+                  name: `q${qi}_s${si}`,
+                  value: v,
+                });
+                lab.append(ipt, el("span", {}, v));
+                ch.append(lab);
+              });
+              row.append(ch);
+              body.append(row);
+            });
+          }
+          if (q.type === "drag_pairs") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__right.forEach((r) => {
+              const z = el("div", { class: "zone", dataset: { target: r } });
+              z.append(el("h4", {}, r), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            [...q.__left, ...(q.__extras || [])].forEach((l) => {
+              pool.append(
+                el(
+                  "div",
+                  { class: "pill", draggable: true, dataset: { txt: l } },
+                  l,
+                ),
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          if (q.type === "drag_groups") {
+            const wrap = el("div", { class: "dragwrap" });
+            const zones = el("div", { class: "dragzone" });
+            q.__groupNames.forEach((g) => {
+              const z = el("div", { class: "zone", dataset: { gname: g } });
+              z.append(el("h4", {}, g), el("div", { class: "droparea" }));
+              zones.append(z);
+            });
+            wrap.append(zones);
+            const pool = el("div", { class: "pool" });
+            q.__items.forEach((item) => {
+              pool.append(
+                el(
+                  "div",
+                  { class: "pill", draggable: true, dataset: { txt: item } },
+                  item,
+                ),
+              );
+            });
+            wrap.append(pool);
+            body.append(wrap);
+          }
+          card.append(body, el("div", { class: "result", id: `res_${qi}` }));
+          list.append(card);
+        });
+        enableDragDrop();
+      }
+
+      function enableDragDrop() {
+        document.querySelectorAll(".pill").forEach((p) => {
+          p.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", p.dataset.txt);
+          });
+        });
+        document.querySelectorAll(".droparea,.pool").forEach((area) => {
+          area.addEventListener("dragover", (e) => e.preventDefault());
+          area.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            if (!txt) return;
+            const old = document.querySelector(
+              `.pill[data-txt="${CSS.escape(txt)}"]`,
+            );
+            if (old) old.remove();
+            const pill = el(
+              "div",
+              { class: "pill", draggable: true, dataset: { txt } },
+              txt,
+            );
+            pill.addEventListener("dragstart", (ev) =>
+              ev.dataTransfer.setData("text/plain", txt),
+            );
+            area.append(pill);
+          });
+        });
+      }
+
+      function getUserAnswer(q, qi) {
+        if (q.type === "single" || q.type === "multi") {
+          return Array.from(
+            document.querySelectorAll(`#q_${qi} input:checked`),
+          ).map((x) => x.value);
+        }
+        if (q.type === "tfset") {
+          return q.statements.map((st, si) => {
+            const inp = document.querySelector(
+              `input[name="q${qi}_s${si}"]:checked`,
+            );
+            return inp ? inp.value === "Đúng" : null;
+          });
+        }
+        if (q.type === "drag_pairs") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const target = z.dataset.target;
+            const pill = z.querySelector(".pill");
+            if (pill) ans[pill.dataset.txt] = target;
+          });
+          return ans;
+        }
+        if (q.type === "drag_groups") {
+          const ans = {};
+          document.querySelectorAll(`#q_${qi} .zone`).forEach((z) => {
+            const gname = z.dataset.gname;
+            ans[gname] = Array.from(z.querySelectorAll(".pill")).map(
+              (p) => p.dataset.txt,
+            );
+          });
+          return ans;
+        }
+        return null;
+      }
+
+      function isCorrect(q, ans) {
+        if (q.type === "single" || q.type === "multi") {
+          return (
+            ans.length === q.answer.length &&
+            ans.every((a) => q.answer.includes(a))
+          );
+        }
+        if (q.type === "tfset") {
+          return ans.every((a, i) => a === q.statements[i].answer);
+        }
+        if (q.type === "drag_pairs") {
+          return Object.entries(q.pairs).every(([l, r]) => ans[l] === r);
+        }
+        if (q.type === "drag_groups") {
+          return Object.entries(q.groups).every(([g, arr]) =>
+            arr.every((item) => ans[g].includes(item)),
+          );
+        }
+        return false;
+      }
+
+      function showKey(q, qi) {
+        const res = document.getElementById(`res_${qi}`);
+        res.innerHTML = "";
+        if (q.type === "single" || q.type === "multi")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.answer.join(
+            ", ",
+          )}</b></div>`;
+        if (q.type === "tfset")
+          res.innerHTML = `<div class="hint">Đáp án: <b>${q.statements
+            .map((s) => (s.answer ? "Đúng" : "Sai"))
+            .join(" · ")}</b></div>`;
+        if (q.type === "drag_pairs")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.pairs,
+          )
+            .map(([l, r]) => `${l} → ${r}`)
+            .join("<br>")}</b></div>`;
+        if (q.type === "drag_groups")
+          res.innerHTML = `<div class="hint">Đáp án:<br><b>${Object.entries(
+            q.groups,
+          )
+            .map(([g, a]) => `${g}: ${a.join(", ")}`)
+            .join("<br>")}</b></div>`;
+      }
+
+      function checkAll() {
+        let correct = 0;
+        WORK.forEach((q, qi) => {
+          const res = document.getElementById(`res_${qi}`);
+          const user = getUserAnswer(q, qi);
+          if (isCorrect(q, user)) {
+            correct++;
+            res.textContent = "✔ Đúng";
+            res.className = "result r-good";
+          } else {
+            res.textContent = "✘ Sai";
+            res.className = "result r-bad";
+          }
+        });
+        document.getElementById("meta").textContent =
+          `${correct}/${WORK.length} đúng`;
+      }
+
+      document.getElementById("btnCheck").addEventListener("click", checkAll);
+      document
+        .getElementById("btnReset")
+        .addEventListener("click", () => reset(true));
+      let keyVisible = false;
+      document.getElementById("btnToggleKey").addEventListener("click", () => {
+        keyVisible = !keyVisible;
+        WORK.forEach((q, qi) => {
+          if (keyVisible) showKey(q, qi);
+          else {
+            const r = document.getElementById(`res_${qi}`);
+            r.textContent = "";
+            r.className = "result";
+          }
+        });
+      });
+
+      reset(true);
+    </script>
+  </body>
+</html>
